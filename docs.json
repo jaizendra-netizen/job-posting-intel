@@ -1,0 +1,10 @@
+{
+  "name": "Job Posting Intel",
+  "description": "Extract intent from job postings with Claude + Blitz API. Pull postings per account, store raw in Supabase, decode technographics + intent with Claude, score vs your ICP, draft movement-first outreach",
+  "sidebar": [
+    {
+      "title": "Overview",
+      "href": "/"
+    }
+  ]
+}

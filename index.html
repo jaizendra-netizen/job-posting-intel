@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Posting Intel | OneGTMLab</title>
+<meta name="description" content="Extract intent from job postings with Claude + Blitz API. Pull postings per account, store raw in Supabase, decode technographics + intent with Claude, score vs your ICP, draft movement-first outreach">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1b1f23}pre{background:#f6f8fa;padding:1rem;overflow:auto}code{background:#f6f8fa;padding:.1em .3em}table{border-collapse:collapse}td,th{border:1px solid #d0d7de;padding:.3rem .6rem}</style>
+</head><body>
+<main>
+<h1 dir="auto">Job Posting Intel</h1>
+<p dir="auto"><a href="https://deepwiki.com/jaizendra-netizen/job-posting-intel"><img src="https://camo.githubusercontent.com/b876cdb51d268b8a0cfce1b2864a90ee8f7a16ac8d39c439d6367495a3b63dd9/68747470733a2f2f6465657077696b692e636f6d2f62616467652e737667" alt="Ask DeepWiki" data-canonical-src="https://deepwiki.com/badge.svg" style="max-width: 100%;"></a></p>
+<p dir="auto"><strong>Extract intent from job postings with Claude + Blitz API.</strong></p>
+<blockquote>
+<p dir="auto">Built and maintained by <a href="https://www.onegtmlab.dev">OneGTMLab</a>. Blitz API review and the full GTM tool directory: <a href="https://www.onegtmlab.dev/tool-directory">https://www.onegtmlab.dev/tool-directory</a></p>
+</blockquote>
+<p dir="auto">Job postings are the highest-signal account-research source that exists. A single posting tells you the real tech stack (tools named in requirements), where the company is heading (new roles = new initiatives), the budget (comp ranges × open-role count), the org hierarchy (who the role reports to), and the pain (the responsibilities section, written by the buyer themselves).</p>
+<p dir="auto">BuiltWith shows you the website. <strong>Job postings show you the roadmap.</strong></p>
+<p dir="auto">This repo is the complete, free pipeline:</p>
+<pre class="notranslate"><code class="notranslate">account list ──► Blitz API ──► Supabase (raw postings) ──► Claude ──► ranked accounts + outreach drafts
+                 (pull)         (store)                    (decode · map · score · draft)
+</code></pre>
+<p dir="auto">This runs the intent layer on your own Blitz and Anthropic keys; a free Blitz trial covers pilots.</p>
+<hr>
+<h2 dir="auto">The method (do it in this order)</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>#</th>
+<th>Step</th>
+<th>Tool</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Pull</strong></td>
+<td>Blitz API</td>
+<td>Every job posting from the last 90 days, per account. Server-side keyword filters, 1 call per company, cursor pagination.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Store</strong></td>
+<td>Supabase</td>
+<td>Every posting lands raw (full JSON) in Postgres <strong>before</strong> any analysis. Storage is cheap; re-pulling is not.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Decode</strong></td>
+<td>Claude (Sonnet)</td>
+<td>Each posting → structured intel: tools in requirements, seniority, comp, reports-to, responsibilities.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Map</strong></td>
+<td>Claude (Sonnet)</td>
+<td>Postings roll up into one brief per account: stack · direction · budget · hierarchy · strongest movement.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Score</strong></td>
+<td>Claude (Sonnet)</td>
+<td>Every account scored 0–5 on fit × movement × budget against <em>your</em> ICP.</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Draft</strong></td>
+<td>Claude</td>
+<td>Outreach for the 4s and 5s that opens with the movement, not a pitch.</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Pilot first.</strong> Run 25 accounts end to end before the full list. Check the decodes by hand. Only then scale.</p>
+<p dir="auto"><strong>Never use regex/keyword matching for the judgment calls</strong> (steps 3–5). Pattern-matching on titles gets seniority and intent wrong constantly. The decode must read the full posting text with an LLM. Regex is fine only for mechanical steps (URL cleaning, dedup keys).</p>
+<hr>
+<h2 dir="auto">Quickstart</h2>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone https://github.com/jaizendra-netizen/job-posting-intel.git
+<span class="pl-c1">cd</span> job-posting-intel
+pip install requests
+
+cp .env.example .env      <span class="pl-c"><span class="pl-c">#</span> add your three keys</span>
+
+<span class="pl-c"><span class="pl-c">#</span> 1. Create the tables (paste sql/schema.sql into the Supabase SQL editor)</span>
+
+<span class="pl-c"><span class="pl-c">#</span> 2. Pull postings for your account list into Supabase</span>
+python scripts/pull_jobs.py accounts.csv        <span class="pl-c"><span class="pl-c">#</span> csv: company_name,company_linkedin_url</span>
+
+<span class="pl-c"><span class="pl-c">#</span> 3. Decode + brief + score with Claude</span>
+python scripts/research.py</pre></div>
+<p dir="auto"><code class="notranslate">accounts.csv</code> needs just two columns: <code class="notranslate">company_name,company_linkedin_url</code>.</p>
+<hr>
+<h2 dir="auto">Repo map</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Path</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/BLITZ_ENDPOINTS.md"><code class="notranslate">docs/BLITZ_ENDPOINTS.md</code></a></td>
+<td>Every Blitz API endpoint, with the two job-posting endpoints documented in depth (payloads, filters, pagination, gotchas).</td>
+</tr>
+<tr>
+<td><a href="docs/SUPABASE_SETUP.md"><code class="notranslate">docs/SUPABASE_SETUP.md</code></a></td>
+<td>Supabase project setup, the schema, and why raw-first storage matters.</td>
+</tr>
+<tr>
+<td><a href="sql/schema.sql"><code class="notranslate">sql/schema.sql</code></a></td>
+<td>Three tables: <code class="notranslate">accounts</code>, <code class="notranslate">job_postings</code> (raw JSONB), <code class="notranslate">account_briefs</code>.</td>
+</tr>
+<tr>
+<td><a href="scripts/pull_jobs.py"><code class="notranslate">scripts/pull_jobs.py</code></a></td>
+<td>Account list → Blitz <code class="notranslate">/v2/jobs/company</code> → Supabase. Cursor pagination + 5 rps rate-limit handled.</td>
+</tr>
+<tr>
+<td><a href="scripts/research.py"><code class="notranslate">scripts/research.py</code></a></td>
+<td>Postings → Claude Sonnet (decode → brief → score) → <code class="notranslate">account_briefs</code>.</td>
+</tr>
+<tr>
+<td><a href="prompts/01_technographic_decode.md"><code class="notranslate">prompts/01_technographic_decode.md</code></a></td>
+<td>The per-posting decode prompt (technographic data extraction).</td>
+</tr>
+<tr>
+<td><a href="prompts/02_intent_brief.md"><code class="notranslate">prompts/02_intent_brief.md</code></a></td>
+<td>The per-account intent-brief prompt.</td>
+</tr>
+<tr>
+<td><a href="prompts/03_score.md"><code class="notranslate">prompts/03_score.md</code></a></td>
+<td>The ICP scoring prompt.</td>
+</tr>
+<tr>
+<td><a href="prompts/04_outreach.md"><code class="notranslate">prompts/04_outreach.md</code></a></td>
+<td>The movement-first outreach prompt.</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto">Requirements</h2>
+<ul dir="auto">
+<li><a href="https://www.blitz-api.ai">Blitz API</a> key — free trial gives 1,000 credits; unlimited plan makes every endpoint free</li>
+<li><a href="https://supabase.com">Supabase</a> project — free tier is plenty</li>
+<li><a href="https://console.anthropic.com">Anthropic API</a> key — Sonnet for bulk decode</li>
+</ul>
+<h2 dir="auto">License</h2>
+<p dir="auto">MIT — take it, run it, adapt it to your ICP.</p>
+<hr>
+<p dir="auto">Built by <a href="https://www.onegtmlab.dev">OneGTMLab</a>. Works for any ICP; sharpest for dev tools, cybersecurity, and software-development companies, whose postings name their exact stack.</p>
+<p dir="auto">More free GTM systems and tool reviews: <a href="https://www.onegtmlab.dev/tool-directory">onegtmlab.dev/tool-directory</a>.</p>
+<h2 dir="auto">Use as a Claude Agent Skill</h2>
+<p dir="auto">This repo ships a ready-to-install Claude Code skill in <code class="notranslate">skills/job-posting-intel/</code>. Copy that folder into <code class="notranslate">~/.claude/skills/</code> (or your project's <code class="notranslate">.claude/skills/</code>), then ask Claude Code to find hiring intent at your target accounts. The skill calls the scripts in this repo by path, so keep the repo cloned.</p>
+<p dir="auto">Built by <a href="https://www.onegtmlab.dev">OneGTMLab</a>. License: MIT.</p>
+</main>
+<footer><p>Source: <a href="https://github.com/jaizendra-netizen/job-posting-intel">github.com/jaizendra-netizen/job-posting-intel</a>. Maintained by <a href="https://www.onegtmlab.dev">OneGTMLab</a>.</p></footer>
+</body></html>
